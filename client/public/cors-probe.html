@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>CORS probe</title></head>
+<body><pre id="out">Đang chạy...</pre>
+<script>
+(async () => {
+  const B = 'https://api.telegram.org/bot0:spike-cors-check/';
+  const tests = [
+    ['GET getMe', B + 'getMe', {}],
+    ['POST form', B + 'sendMessage', { method: 'POST', body: new URLSearchParams({ chat_id: '1', text: 'x' }) }],
+    ['POST JSON preflight', B + 'sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"chat_id":1,"text":"x"}' }]
+  ];
+  const lines = ['Origin: ' + location.origin, 'UA: ' + navigator.userAgent];
+  let pass = 0;
+  for (const [name, url, opt] of tests) {
+    try {
+      const r = await fetch(url, { ...opt, cache: 'no-store', credentials: 'omit' });
+      const t = await r.text();
+      JSON.parse(t);
+      pass++;
+      lines.push('PASS ' + name + ': HTTP ' + r.status + ' ' + t);
+    } catch (e) {
+      let probe = 'unreachable';
+      try { await fetch('https://api.telegram.org/', { mode: 'no-cors' }); probe = 'reachable (likely CORS)'; } catch (x) {}
+      lines.push('FAIL ' + name + ': ' + e.name + ': ' + e.message + ' | no-cors probe: ' + probe);
+    }
+  }
+  lines.unshift('RESULT ' + pass + '/3');
+  document.getElementById('out').textContent = lines.join('\n');
+})();
+</script></body></html>
